@@ -13,7 +13,6 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// Add verified players here when ready.
 const players = [];
 
 const command = new SlashCommandBuilder()
@@ -45,7 +44,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
   if (interaction.commandName !== 'leaderboard') return;
 
-  const channel = interaction.channel.name;
+  const channel = interaction.channel?.name;
+
   const isRolls = channel === 'rolls-request';
   const isAura = channel === 'aura-request';
 
@@ -68,37 +68,21 @@ client.on(Events.InteractionCreate, async (interaction) => {
     )
     .slice(0, 3);
 
+  const title = isRolls ? 'ROLLS' : 'AURA';
   const medals = ['🥇', '🥈', '🥉'];
 
-  const title = isRolls ? 'ROLLS' : 'AURA';
-
-  const entries = ranked.map((player, index) => {
-    const top = `**TOP ${index + 1} ${medals[index]} ${title}**`;
-
-    const name = player.id
-      ? `<@${player.id}>`
-      : player.name;
-
-    const stat = isRolls
-      ? `${Number(player.rolls).toLocaleString()} Rolls`
-      : `${player.aura} (1 in ${Number(player.auraOdds).toLocaleString()})`;
-
-    return `${top}\n${name}\n${stat}`;
-  });
-
-  if (entries.length === 0) {
-    return interaction.reply(
-      `🏆 **${title} LEADERBOARD**\n\nNobody has been verified yet! Be the first!`
-    );
-  }
+  const description = ranked.length
+    ? ranked.map((player, index) =>
+        `**TOP ${index + 1} ${medals[index]} ${title}**\n${player.name}`
+      ).join('\n\n')
+    : 'Nobody has been verified yet!';
 
   const embed = new EmbedBuilder()
     .setTitle(`🏆 ${title} LEADERBOARD`)
-    .setDescription(entries.join('\n\n'))
+    .setDescription(description)
     .setColor(0xFFD700);
 
   await interaction.reply({ embeds: [embed] });
 });
 
 start().catch(console.error);
-
