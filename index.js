@@ -1,23 +1,41 @@
-const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const {
+  Client,
+  GatewayIntentBits,
+  REST,
+  Routes,
+  SlashCommandBuilder,
+  EmbedBuilder
+} = require('discord.js');
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// YOUR LEADERBOARD DATA
-const auraRanks = [
-  { name: 'Player 1', aura: 'Example Aura', odds: '1 in 100M' },
-  { name: 'Player 2', aura: 'Example Aura', odds: '1 in 50M' },
-  { name: 'Player 3', aura: 'Example Aura', odds: '1 in 10M' }
+// =====================================
+// CLASSICAL RNG VERIFIED PLAYER DATA
+// =====================================
+
+// Only add players after staff approves their screenshots.
+// rolls = total verified rolls
+// auraOdds = rarity denominator (example: 1000000 means 1 in 1M)
+
+const players = [
+  // Example format:
+  // {
+  //   id: 'DISCORD_USER_ID',
+  //   name: 'PlayerName',
+  //   rolls: 500000,
+  //   aura: 'Example Aura',
+  //   auraOdds: 1000000,
+  //   verified: true
+  // }
 ];
 
-const rollRanks = [
-  { name: 'Player 1', rolls: '500,000' },
-  { name: 'Player 2', rolls: '350,000' },
-  { name: 'Player 3', rolls: '200,000' }
-];
+// =====================================
+// SLASH COMMAND
+// =====================================
 
-const command = new SlashCommandBuilder()
+const leaderboardCommand = new SlashCommandBuilder()
   .setName('leaderboard')
   .setDescription('Show the top 3 Classical RNG players');
 
@@ -29,22 +47,53 @@ client.on('interactionCreate', async interaction => {
   if (!interaction.isChatInputCommand()) return;
   if (interaction.commandName !== 'leaderboard') return;
 
+  const channel = interaction.channel.name;
+
   let title;
   let description;
+  let rankedPlayers;
 
-  if (interaction.channel.name === 'aura-request') {
-    title = '🍀 Luckiest Auras — Top 3';
-    description = auraRanks.map((p, i) =>
-      `**#${i + 1} ${p.name}**\n${p.aura} — ${p.odds}`
-    ).join('\n\n');
-  } else if (interaction.channel.name === 'rolls-request') {
+  const verifiedPlayers = players.filter(p => p.verified === true);
+
+  // =====================================
+  // ROLLS LEADERBOARD
+  // =====================================
+
+  if (channel === 'rolls-request') {
     title = '🎲 Most Total Rolls — Top 3';
-    description = rollRanks.map((p, i) =>
-      `**#${i + 1} ${p.name}**\n${p.rolls} rolls`
-    ).join('\n\n');
+
+    rankedPlayers = verifiedPlayers
+      .filter(p => Number.isFinite(p.rolls))
+      .sort((a, b) => b.rolls - a.rolls)
+      .slice(0, 3);
+
+    description = rankedPlayers.length
+      ? rankedPlayers.map((p, i) =>
+          `**${['🥇', '🥈', '🥉'][i]} #${i + 1} — ${p.name}**\n${p.rolls.toLocaleString()} rolls`
+        ).join('\n\n')
+      : 'Nobody has been verified yet! Be the first!';
+
+  // =====================================
+  // AURA LEADERBOARD
+  // =====================================
+
+  } else if (channel === 'aura-request') {
+    title = '🍀 Luckiest Auras — Top 3';
+
+    rankedPlayers = verifiedPlayers
+      .filter(p => Number.isFinite(p.auraOdds) && p.aura)
+      .sort((a, b) => b.auraOdds - a.auraOdds)
+      .slice(0, 3);
+
+    description = rankedPlayers.length
+      ? rankedPlayers.map((p, i) =>
+          `**${['🥇', '🥈', '🥉'][i]} #${i + 1} — ${p.name}**\n${p.aura} (1 in ${p.auraOdds.toLocaleString()})`
+        ).join('\n\n')
+      : 'Nobody has been verified yet! Be the first!';
+
   } else {
     return interaction.reply({
-      content: 'Use this command in a leaderboard request channel!',
+      content: 'Please use this command in #rolls-request or #aura-request!',
       ephemeral: true
     });
   }
@@ -53,23 +102,44 @@ client.on('interactionCreate', async interaction => {
     .setTitle(title)
     .setDescription(description)
     .setColor(0x9B59B6)
-    .setFooter({ text: 'Classical RNG Official Leaderboards' });
+    .setFooter({
+      text: 'Classical RNG Official Leaderboards'
+    })
+    .setTimestamp();
 
-  await interaction.reply({ embeds: [embed] });
+  await interaction.reply({
+    embeds: [embed]
+  });
 });
 
-const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
+// =====================================
+// START BOT
+// =====================================
 
 async function start() {
+  const token = process.env.DISCORD_TOKEN;
+  const clientId = process.env.CLIENT_ID;
+  const guildId = process.env.GUILD_ID;
+
+  if (!token || !clientId || !guildId) {
+    throw new Error(
+      'Missing DISCORD_TOKEN, CLIENT_ID, or GUILD_ID in Railway Variables!'
+    );
+  }
+
+  const rest = new REST({ version: '10' }).setToken(token);
+
   await rest.put(
-    Routes.applicationGuildCommands(
-      process.env.CLIENT_ID,
-      process.env.GUILD_ID
-    ),
-    { body: [command.toJSON()] }
+    Routes.applicationGuildCommands(clientId, guildId),
+    {
+      body: [leaderboardCommand.toJSON()]
+    }
   );
 
-  await client.login(process.env.DISCORD_TOKEN);
+  await client.login(token);
 }
 
-start().catch(console.error);
+start().catch(error => {
+  console.error('BOT STARTUP ERROR:', error);
+  process.exit(1);
+});
