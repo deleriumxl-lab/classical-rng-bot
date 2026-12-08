@@ -5,14 +5,15 @@ const {
   REST,
   Routes,
   SlashCommandBuilder,
-  Events
+  Events,
+  EmbedBuilder
 } = require('discord.js');
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// ONLY ADD REAL, VERIFIED PLAYERS HERE
+// Add verified players here when ready.
 const players = [];
 
 const command = new SlashCommandBuilder()
@@ -45,15 +46,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.commandName !== 'leaderboard') return;
 
   const channel = interaction.channel.name;
+  const isRolls = channel === 'rolls-request';
+  const isAura = channel === 'aura-request';
 
-  if (channel !== 'rolls-request' && channel !== 'aura-request') {
+  if (!isRolls && !isAura) {
     return interaction.reply({
       content: 'Use this command in #rolls-request or #aura-request!',
       ephemeral: true
     });
   }
-
-  const isRolls = channel === 'rolls-request';
 
   const ranked = players
     .filter(player => player.verified === true)
@@ -67,28 +68,37 @@ client.on(Events.InteractionCreate, async (interaction) => {
     )
     .slice(0, 3);
 
-  if (ranked.length === 0) {
-    return interaction.reply(
-      'Nobody has been verified yet! Be the first!'
-    );
-  }
-
   const medals = ['🥇', '🥈', '🥉'];
 
-  const leaderboard = ranked.map((player, index) => {
+  const title = isRolls ? 'ROLLS' : 'AURA';
+
+  const entries = ranked.map((player, index) => {
+    const top = `**TOP ${index + 1} ${medals[index]} ${title}**`;
+
     const name = player.id
       ? `<@${player.id}>`
       : player.name;
 
     const stat = isRolls
-      ? `${Number(player.rolls).toLocaleString()} rolls`
-      : `${player.aura} — 1 in ${Number(player.auraOdds).toLocaleString()}`;
+      ? `${Number(player.rolls).toLocaleString()} Rolls`
+      : `${player.aura} (1 in ${Number(player.auraOdds).toLocaleString()})`;
 
-    return `${medals[index]} **${name}** — ${stat}`;
+    return `${top}\n${name}\n${stat}`;
   });
 
-  await interaction.reply(
-    `🏆 **${isRolls ? 'ROLLS' : 'AURA'} LEADERBOARD**\n\n${leaderboard.join('\n\n')}`
-  );
+  if (entries.length === 0) {
+    return interaction.reply(
+      `🏆 **${title} LEADERBOARD**\n\nNobody has been verified yet! Be the first!`
+    );
+  }
+
+  const embed = new EmbedBuilder()
+    .setTitle(`🏆 ${title} LEADERBOARD`)
+    .setDescription(entries.join('\n\n'))
+    .setColor(0xFFD700);
+
+  await interaction.reply({ embeds: [embed] });
 });
+
+start().catch(console.error);
 
