@@ -1,4 +1,5 @@
 
+
 const {
   Client,
   GatewayIntentBits,
@@ -38,14 +39,16 @@ async function start() {
 
 client.once(Events.ClientReady, (c) => {
   console.log(`Logged in as ${c.user.tag}`);
+  console.log('NEW LEADERBOARD CODE IS RUNNING!');
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
   if (interaction.commandName !== 'leaderboard') return;
 
-  const channel = interaction.channel?.name;
+  console.log('NEW LEADERBOARD COMMAND WAS USED!');
 
+  const channel = interaction.channel?.name;
   const isRolls = channel === 'rolls-request';
   const isAura = channel === 'aura-request';
 
@@ -78,7 +81,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     : 'Nobody has been verified yet!';
 
   const embed = new EmbedBuilder()
-    .setTitle(`🏆 ${title} LEADERBOARD`)
+    .setTitle(`🧪 NEW CODE TEST — ${title}`)
     .setDescription(description)
     .setColor(0xFFD700);
 
